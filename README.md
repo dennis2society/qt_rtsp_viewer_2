@@ -11,7 +11,14 @@ This is a Qt6-based RTSP stream viewer with **multi-stream tabbed interface**, *
 ## Features
 
 ### Playback & Multi-Stream
-- **Tabbed stream interface** - display up to 4 RTSP streams simultaneously
+- **Tabbed stream interface** - display up to 8 RTSP streams simultaneously
+- **RTSP camera discovery** - finds cameras by scanning an IPv4 range for RTSP ports (default 554/8554, confirmed via RTSP `OPTIONS`) and by ONVIF WS-Discovery (multicast on every network interface, also finds cameras outside the range)
+- **Stream listing per camera** - every stream of every camera is listed with codec, resolution, FPS, bitrate and URL; open any of them directly in a new tab (the tab is named after camera and stream). Details come from, in this order:
+  - ONVIF `GetProfiles` / `GetStreamUri` (exact URLs, resolution, frame rate, bitrate, GOP)
+  - RTSP `DESCRIBE`: the SDP gives the real codec (ONVIF v1 reports H.265 streams as "H264") and the H.264/H.265 SPS the real resolution
+  - without ONVIF: known vendor path families (Tapo/VIGI, Hikvision, Dahua, Reolink, Foscam, Axis, Uniview, …) are tried over one kept-alive connection; the first family that works ends the search. A random-path test detects cameras that answer *any* path, so their default stream is not mistaken for a real path
+  - optionally, values still unknown (usually FPS) are measured by opening the stream briefly with FFmpeg (libavformat, or the `ffprobe` binary)
+- **Per-camera login** - default login for all cameras, the most recent login of that host from the URL history, or a login set per camera; probing stops at the first rejected login to avoid camera lock-outs
 - **Per-stream URL history** - persistent, searchable RTSP URL list
 - **Per-camera naming** - customize display names for each stream
 - **Independent playback control** - play/pause/stop each stream independently
@@ -35,7 +42,7 @@ This is a Qt6-based RTSP stream viewer with **multi-stream tabbed interface**, *
   - Configurable stop timeout (1–120 seconds)
   - Automatic filename with timestamp + camera name prefix
 - **Codec selection** - per-stream choice of H.264 (libx264) or H.265/HEVC (libx265)
-- **Raw stream recording** - record a stream without re-encoding(and without overlays, requires ffmpeg binary in $PATH)
+- **Raw stream recording** - record a stream without re-encoding (and without overlays); uses libavformat, or the `ffmpeg` binary in $PATH if built without FFmpeg libraries
 - **Container format** - per-stream choice of MP4, MKV, or AVI
 - **Persistent output folder** - global recording directory, shared across all streams
 - **Optional per-tab output folder**
@@ -135,7 +142,7 @@ Settings are stored in `~/.config/QtRtspViewer/QtRtspViewer.conf` (Linux) or the
 
 ## Known Limitations
 
-- **Maximum 4 tabs** - resource constraint for multi-stream processing
+- **Maximum 8 tabs** - resource constraint for multi-stream processing
 - **No snapshot/export** - current frame cannot be saved as image (can be added)
 
 ## Troubleshooting

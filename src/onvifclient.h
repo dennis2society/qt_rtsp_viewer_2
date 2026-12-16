@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -96,6 +97,20 @@ struct OnvifImagingOptions {
     std::optional<Range> cbGainRange;
 };
 
+/// One media profile (Media service v1 GetProfiles).
+/// Note: Media v1 cannot express H.265, so many cameras report "H264" here
+/// for H.265 streams - confirm the codec via RTSP DESCRIBE.
+struct OnvifProfile {
+    QString token;
+    QString name;
+    QString encoding; // "H264", "JPEG", "MPEG4", ...
+    int width = 0;
+    int height = 0;
+    double frameRateLimit = 0.0;
+    int bitrateKbps = 0;
+    int govLength = 0;
+};
+
 /// Queries an ONVIF device for its GetCapabilities response via SOAP 1.2
 /// over HTTP.  All I/O is asynchronous; results arrive via signals.
 class OnvifClient : public QObject
@@ -106,6 +121,13 @@ public:
     explicit OnvifClient(QObject *parent = nullptr);
 
     void fetchCapabilities(const QString &host, quint16 port, const QString &username, const QString &password);
+    void fetchProfiles(const QString &mediaXAddr, const QString &user, const QString &pass);
+    void fetchStreamUri(const QString &mediaXAddr, const QString &profileToken, const QString &user, const QString &pass);
+    /// Abort requests that take longer than this (0 = no timeout, the default).
+    void setTimeout(int ms)
+    {
+        m_timeoutMs = ms;
+    }
     void fetchVideoSources(const QString &mediaXAddr, const QString &user, const QString &pass);
     void fetchImagingSettings(const QString &imagingXAddr, const QString &token, const QString &user, const QString &pass);
     void fetchImagingOptions(const QString &imagingXAddr, const QString &token, const QString &user, const QString &pass);
@@ -114,6 +136,8 @@ public:
 
 signals:
     void capabilitiesReady(const OnvifCapabilities &caps);
+    void profilesReady(const QList<OnvifProfile> &profiles);
+    void streamUriReady(const QString &profileToken, const QString &uri);
     void videoSourcesReady(const QStringList &tokens);
     void imagingSettingsReady(const OnvifImagingSettings &settings);
     void imagingOptionsReady(const OnvifImagingOptions &options);
@@ -127,10 +151,12 @@ private:
     void postSoap(const QUrl &url, const QByteArray &soap, const QByteArray &soapAction, std::function<void(const QByteArray &)> onSuccess);
 
     static OnvifCapabilities parseCapabilities(const QByteArray &data);
+    static QList<OnvifProfile> parseProfiles(const QByteArray &data);
     static QStringList parseVideoSources(const QByteArray &data);
     static OnvifImagingSettings parseImagingSettings(const QByteArray &data);
     static OnvifImagingOptions parseImagingOptions(const QByteArray &data);
     static QString parseSoapFault(const QByteArray &data);
 
     QNetworkAccessManager *m_nam;
+    int m_timeoutMs = 0;
 };

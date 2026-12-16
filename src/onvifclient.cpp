@@ -81,6 +81,8 @@ void OnvifClient::postSoap(const QUrl &url, const QByteArray &soap, const QByteA
     emit soapLog(QString::fromUtf8(soap));
 
     QNetworkRequest req(url);
+    if (m_timeoutMs > 0)
+        req.setTransferTimeout(m_timeoutMs);
     QByteArray ct = QByteArrayLiteral("application/soap+xml; charset=utf-8");
     if (!soapAction.isEmpty())
         ct += QByteArrayLiteral("; action=\"") + soapAction + QByteArrayLiteral("\"");
@@ -131,6 +133,39 @@ void OnvifClient::fetchCapabilities(const QString &host, quint16 port, const QSt
             emit capabilitiesReady(caps);
         else
             emit queryFailed(caps.error.isEmpty() ? QStringLiteral("Unknown parse error") : caps.error);
+    });
+}
+
+void OnvifClient::fetchProfiles(const QString &mediaXAddr, const QString &user, const QString &pass)
+{
+    QByteArray soap = wrapSoap(QStringLiteral("<trt:GetProfiles/>"), user, pass);
+    postSoap(QUrl(mediaXAddr), soap, QByteArrayLiteral("http://www.onvif.org/ver10/media/wsdl/GetProfiles"), [this](const QByteArray &data) {
+        emit profilesReady(parseProfiles(data));
+    });
+}
+
+void OnvifClient::fetchStreamUri(const QString &mediaXAddr, const QString &profileToken, const QString &user, const QString &pass)
+{
+    QByteArray soap = wrapSoap(QStringLiteral("<trt:GetStreamUri>"
+                                              "<trt:StreamSetup>"
+                                              "<tt:Stream>RTP-Unicast</tt:Stream>"
+                                              "<tt:Transport><tt:Protocol>RTSP</tt:Protocol></tt:Transport>"
+                                              "</trt:StreamSetup>"
+                                              "<trt:ProfileToken>%1</trt:ProfileToken>"
+                                              "</trt:GetStreamUri>")
+                                   .arg(profileToken.toHtmlEscaped()),
+                               user,
+                               pass);
+    postSoap(QUrl(mediaXAddr), soap, QByteArrayLiteral("http://www.onvif.org/ver10/media/wsdl/GetStreamUri"), [this, profileToken](const QByteArray &data) {
+        QXmlStreamReader xml(data);
+        while (!xml.atEnd()) {
+            xml.readNext();
+            if (xml.isStartElement() && xml.name() == QLatin1String("Uri")) {
+                emit streamUriReady(profileToken, xml.readElementText().trimmed());
+                return;
+            }
+        }
+        emit queryFailed(QStringLiteral("GetStreamUri: no Uri in reply"));
     });
 }
 
@@ -371,6 +406,70 @@ OnvifCapabilities OnvifClient::parseCapabilities(const QByteArray &data)
 
     caps.valid = true;
     return caps;
+}
+
+QList<OnvifProfile> OnvifClient::parseProfiles(const QByteArray &data)
+{
+    QList<OnvifProfile> profiles;
+    QXmlStreamReader xml(data);
+    QStringList path; // local element names below the current <Profiles>
+    OnvifProfile cur;
+    bool inProfile = false;
+    bool hasEncoder = false;
+
+    while (!xml.atEnd()) {
+        xml.readNext();
+        if (xml.isStartElement()) {
+            const QString name = xml.name().toString();
+            if (!inProfile) {
+                if (name == QLatin1String("Profiles")) {
+                    inProfile = true;
+                    hasEncoder = false;
+                    path.clear();
+                    cur = OnvifProfile();
+                    cur.token = xml.attributes().value(QLatin1String("token")).toString();
+                }
+                continue;
+            }
+            path.append(name);
+            const QString parent = path.size() >= 2 ? path.at(path.size() - 2) : QString();
+            const bool inEncoder = path.size() >= 2 && path.at(0) == QLatin1String("VideoEncoderConfiguration");
+
+            if (path.size() == 1 && name == QLatin1String("Name")) {
+                cur.name = xml.readElementText().trimmed();
+                path.removeLast();
+            } else if (path.size() == 1 && name == QLatin1String("VideoEncoderConfiguration")) {
+                hasEncoder = true;
+            } else if (inEncoder) {
+                auto text = [&]() {
+                    const QString t = xml.readElementText().trimmed();
+                    path.removeLast();
+                    return t;
+                };
+                if (path.size() == 2 && name == QLatin1String("Encoding"))
+                    cur.encoding = text();
+                else if (parent == QLatin1String("Resolution") && name == QLatin1String("Width"))
+                    cur.width = text().toInt();
+                else if (parent == QLatin1String("Resolution") && name == QLatin1String("Height"))
+                    cur.height = text().toInt();
+                else if (parent == QLatin1String("RateControl") && name == QLatin1String("FrameRateLimit"))
+                    cur.frameRateLimit = text().toDouble();
+                else if (parent == QLatin1String("RateControl") && name == QLatin1String("BitrateLimit"))
+                    cur.bitrateKbps = text().toInt();
+                else if (name == QLatin1String("GovLength"))
+                    cur.govLength = text().toInt();
+            }
+        } else if (xml.isEndElement() && inProfile) {
+            if (path.isEmpty()) { // </Profiles>
+                if (hasEncoder)
+                    profiles.append(cur);
+                inProfile = false;
+            } else {
+                path.removeLast();
+            }
+        }
+    }
+    return profiles;
 }
 
 QStringList OnvifClient::parseVideoSources(const QByteArray &data)

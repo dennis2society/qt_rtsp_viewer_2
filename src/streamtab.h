@@ -31,6 +31,9 @@ public:
         return m_player;
     }
 
+    /// Pre-fill URL and (if not empty) camera name, e.g. from camera discovery.
+    void setSource(const QString &url, const QString &cameraName);
+
     /// Stop playback + recording (called when tab is about to be closed).
     void shutDown();
 
