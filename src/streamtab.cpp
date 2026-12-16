@@ -477,6 +477,13 @@ void StreamTab::onRemoveUrlClicked()
     emit statusMessage(QStringLiteral("Removed from history: %1").arg(url));
 }
 
+void StreamTab::setSource(const QString &url, const QString &cameraName)
+{
+    m_urlCombo->lineEdit()->setText(url);
+    if (!cameraName.isEmpty())
+        m_cameraNameEdit->setText(cameraName); // textChanged -> onCameraNameEdited updates state + tab title
+}
+
 void StreamTab::onCameraNameEdited(const QString &name)
 {
     StreamStateManager::instance().modifyState(m_streamId, [&](StreamState &s) {

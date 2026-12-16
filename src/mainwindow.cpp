@@ -433,18 +433,15 @@ void MainWindow::showDiscoveryDialog()
     m_discoveryDialog->activateWindow();
 }
 
-void MainWindow::openDiscoveredUrl(const QString &url)
+void MainWindow::openDiscoveredUrl(const QString &url, const QString &cameraName)
 {
     if (m_tabs->count() >= StreamStateManager::MaxTabs) {
         statusBar()->showMessage(QStringLiteral("Maximum of %1 tabs reached - close a tab first.").arg(StreamStateManager::MaxTabs), 5000);
         return;
     }
     addNewTab();
-    if (auto *tab = qobject_cast<StreamTab *>(m_tabs->currentWidget())) {
-        auto *combo = tab->findChild<QComboBox *>();
-        if (combo && combo->lineEdit())
-            combo->lineEdit()->setText(url);
-    }
+    if (auto *tab = qobject_cast<StreamTab *>(m_tabs->currentWidget()))
+        tab->setSource(url, cameraName);
 }
 
 // -----------------------------------------------------------------------------

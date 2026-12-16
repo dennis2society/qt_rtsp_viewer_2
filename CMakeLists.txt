@@ -96,6 +96,11 @@ set(SOURCES
     src/onvifclient.cpp
     src/onvifsettingsdialog.cpp
     src/rtspdiscoverydialog.cpp
+    src/rtspdescriber.cpp
+    src/cameraprober.cpp
+    src/mediainfo.cpp
+    src/streamprobe.cpp
+    src/wsdiscovery.cpp
     res/resources.qrc
 )
 
@@ -117,11 +122,15 @@ set(HEADERS
     src/onvifclient.h
     src/onvifsettingsdialog.h
     src/rtspdiscoverydialog.h
+    src/rtspdescriber.h
+    src/cameraprober.h
+    src/mediainfo.h
+    src/streamprobe.h
+    src/wsdiscovery.h
 )
 
 
-add_executable(${PROJECT_NAME} WIN32 ${SOURCES} ${HEADERS}
-    src/rtspdiscoverydialog.h)
+add_executable(${PROJECT_NAME} WIN32 ${SOURCES} ${HEADERS})
 
 target_compile_options(${PROJECT_NAME} PRIVATE
     $<$<CXX_COMPILER_ID:GNU,Clang>:

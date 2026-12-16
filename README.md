@@ -12,8 +12,13 @@ This is a Qt6-based RTSP stream viewer with **multi-stream tabbed interface**, *
 
 ### Playback & Multi-Stream
 - **Tabbed stream interface** - display up to 8 RTSP streams simultaneously
-- **RTSP camera discovery** - scan an IPv4 range for open RTSP ports (default 554/8554), confirmed via an RTSP `OPTIONS` request; open results directly in a new tab
-- **Stream URL test** - for a discovered host, probes the configured path, previously used URLs and common vendor paths (Hikvision, Dahua, Reolink, Foscam, Axis, Uniview, …) with RTSP `DESCRIBE` (Basic/Digest auth supported) and lists which ones work
+- **RTSP camera discovery** - finds cameras by scanning an IPv4 range for RTSP ports (default 554/8554, confirmed via RTSP `OPTIONS`) and by ONVIF WS-Discovery (multicast on every network interface, also finds cameras outside the range)
+- **Stream listing per camera** - every stream of every camera is listed with codec, resolution, FPS, bitrate and URL; open any of them directly in a new tab (the tab is named after camera and stream). Details come from, in this order:
+  - ONVIF `GetProfiles` / `GetStreamUri` (exact URLs, resolution, frame rate, bitrate, GOP)
+  - RTSP `DESCRIBE`: the SDP gives the real codec (ONVIF v1 reports H.265 streams as "H264") and the H.264/H.265 SPS the real resolution
+  - without ONVIF: known vendor path families (Tapo/VIGI, Hikvision, Dahua, Reolink, Foscam, Axis, Uniview, …) are tried over one kept-alive connection; the first family that works ends the search. A random-path test detects cameras that answer *any* path, so their default stream is not mistaken for a real path
+  - optionally, values still unknown (usually FPS) are measured by opening the stream briefly with FFmpeg (libavformat, or the `ffprobe` binary)
+- **Per-camera login** - default login for all cameras, the most recent login of that host from the URL history, or a login set per camera; probing stops at the first rejected login to avoid camera lock-outs
 - **Per-stream URL history** - persistent, searchable RTSP URL list
 - **Per-camera naming** - customize display names for each stream
 - **Independent playback control** - play/pause/stop each stream independently

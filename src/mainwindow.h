@@ -27,7 +27,7 @@ private slots:
     void openFilePlayerTab();
     void updateTabIcon(int streamId);
     void showDiscoveryDialog();
-    void openDiscoveredUrl(const QString &url);
+    void openDiscoveredUrl(const QString &url, const QString &cameraName);
 
 private:
     int streamIdForTab(int index) const;
